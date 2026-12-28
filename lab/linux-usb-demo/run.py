@@ -49,6 +49,13 @@ def main(build, out):
                 wait_marker(b'GUEST_EVDEV_KEY_A_DOWN=PASS', 20)
                 qmp.call('input-send-event', events=[{'type':'key','data':{'down':False,'key':key}}])
                 wait_marker(b'GUEST_EVDEV_KEY_A_UP=PASS', 20)
+                wait_marker(b'GUEST_TABLET_READY', 20)
+                positions = [(8192, 24576), (24576, 8192)]
+                for step, (x, y) in enumerate(positions, 1):
+                    qmp.call('input-send-event', events=[
+                        {'type': 'abs', 'data': {'axis': 'x', 'value': x}},
+                        {'type': 'abs', 'data': {'axis': 'y', 'value': y}}])
+                    wait_marker(f'GUEST_TABLET_POSITION_{step}=PASS'.encode(), 20)
                 wait_marker(b'GUEST_OBSERVER_EXIT', 10)
                 ppm = root / 'screen.ppm'
                 qmp.call('screendump', filename=str(ppm))
@@ -57,12 +64,12 @@ def main(build, out):
                 lines = serial.read_text(errors='replace').splitlines()
                 markers = [s for s in lines if s.startswith(('USB ', 'GUEST_'))]
                 (out / 'guest-observations.txt').write_text('\n'.join(markers)+'\n')
-                receipt = {'scope': 'Native QEMU USB keyboard and tablet binding; real Linux guest sysfs and keyboard evdev, no USB/IP claim',
+                receipt = {'scope': 'Native QEMU USB keyboard and tablet binding; real Linux guest sysfs and keyboard/tablet evdev, no USB/IP claim',
                            'qemu': qmp.call('query-version'),
                            'kernel': (build/'kernel-version.txt').read_text().strip(),
                            'kernel_sha256': hashlib.sha256((build/'vmlinuz').read_bytes()).hexdigest(),
                            'usb_enumerated': True, 'keyboard_usbhid_bound': True, 'tablet_usbhid_bound': True, 'evdev_key_a_down': True, 'evdev_key_a_up': True,
-                           'framebuffer': dims, 'guest_observations': markers}
+                           'tablet_positions': positions, 'framebuffer': dims, 'guest_observations': markers}
                 (out/'receipt.json').write_text(json.dumps(receipt, indent=2)+'\n')
                 print(json.dumps(receipt, indent=2))
                 qmp.call('quit')
