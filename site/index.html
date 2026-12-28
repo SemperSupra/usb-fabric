@@ -20,7 +20,8 @@ footer{border-top:1px solid #888;margin-top:3rem;padding-top:1rem;font-size:.9re
 <main>
 <h2>Release status</h2>
 <p class="status"><strong>Pre-release documentation.</strong> No production release or installable distribution is announced here. Do not treat development builds as qualified releases.</p>
-<h2>Scope</h2><p>QEMU virtual HID and managed Linux USB/IP.</p>
+<h2>Available evaluation</h2><p>The public repository provides reproducible, isolated QEMU and Linux guest USB evaluation fixtures. Start with the repository README and follow the fixture prerequisites and evidence verification instructions. The Linux guest evaluation observes keyboard input; it is not an installable Fabric service or managed USB/IP qualification.</p>
+<h2>Product priorities</h2><p>Native QEMU HID is the first planned independent product profile. Managed Linux USB/IP follows separate qualification. Physical peripheral and broader device-class support require separate evidence.</p>
 <h2>Qualification</h2><p>The native and managed profiles require independent runtime, recovery and integration evidence before release.</p>
 <h2>Source and releases</h2><p>See the <a href="https://github.com/SemperSupra/usb-fabric">public repository</a> for the current source status and <a href="https://github.com/SemperSupra/usb-fabric/releases">GitHub Releases</a> for any published distribution. Release instructions will accompany the applicable version.</p>
 <h2>Reproduce this documentation</h2><p>From a checkout of the public repository, run <code>python3 -I scripts/build-public-pages.py /tmp/public-site-new</code>. The output directory must not already exist. Open its index.html in a browser. This command builds documentation only, not the product.</p>
