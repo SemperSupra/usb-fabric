@@ -59,7 +59,17 @@ say "GUEST_USB_KEYBOARD_DRIVER_BOUND=PASS"
 say "GUEST_USB_TABLET_ENUMERATED=PASS"
 say "GUEST_USB_TABLET_DRIVER_BOUND=PASS"
 say "Waiting for host QMP input..."
-/bin/observe "$event" | tee /dev/tty0
+tablet=""
+for n in /sys/class/input/event*/device/name; do
+    [ -r "$n" ] || continue
+    case "$(cat "$n")" in
+        *QEMU*Tablet*)
+            [ -z "$tablet" ] || { say "GUEST_TABLET_AMBIGUOUS"; exec sh; }
+            tablet="/dev/input/$(basename "$(dirname "$(dirname "$n")")")" ;;
+    esac
+done
+[ -c "$tablet" ] || { say "GUEST_TABLET_MISSING"; exec sh; }
+/bin/observe "$event" "$tablet" | tee /dev/tty0
 # The observer supplies its own ordered down/up markers. A failure cannot forge them.
 say "GUEST_OBSERVER_EXIT"
 while :; do sleep 60; done
