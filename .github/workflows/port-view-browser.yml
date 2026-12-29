@@ -1,0 +1,27 @@
+name: Offline port viewer acceptance
+on:
+  pull_request:
+    branches: [feat/issue-3-viewer]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-3-view-browser' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == '871d0d24b30e198238ef9a767b1c5885e7a908f2' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '871d0d24b30e198238ef9a767b1c5885e7a908f2'
+          persist-credentials: false
+      - run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = '871d0d24b30e198238ef9a767b1c5885e7a908f2'
+          google-chrome --version
+          python3 -m venv "$RUNNER_TEMP/env"
+          "$RUNNER_TEMP/env/bin/pip" install --only-binary=:all: playwright==1.56.0
+          cd experiments/usb-fabric-r26/integrated
+          GOTOOLCHAIN=local GOPROXY=off go build -o "$RUNNER_TEMP/controlcli" ./cmd/controlcli
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/env/bin/python" lab/port-view/smoke.py "$RUNNER_TEMP/controlcli"
