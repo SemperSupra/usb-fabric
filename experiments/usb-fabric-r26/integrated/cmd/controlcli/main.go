@@ -29,6 +29,10 @@ type reply struct {
  Generation uint64 `json:"generation,omitempty"`
 }
 func execute(socket string,commands []string)error{
+ return executeView(socket,commands,false)
+}
+func executeView(socket string,commands []string,view bool)error{
+ if view && (len(commands)!=1 || (commands[0]!="status" && commands[0]!="ports")){return errors.New("view requires status or ports")}
  if socket==""{return errors.New("socket path required")}
  conn,err:=net.DialTimeout("unix",socket,4*time.Second)
  if err!=nil{return fmt.Errorf("controller unavailable: %w",err)}
@@ -65,6 +69,11 @@ func execute(socket string,commands []string)error{
   var resp json.RawMessage
   if err:=decoder.Decode(&resp);err!=nil{return fmt.Errorf("controller did not answer: %w",err)}
   // Preserve complete typed, newline-delimited wire JSON for all audiences.
+  if view {
+   result,err:=projectPort(op,resp,false)
+   if err!=nil{return err}
+   return json.NewEncoder(os.Stdout).Encode(result)
+  }
   fmt.Println(string(resp))
   var ack reply
   if err:=json.Unmarshal(resp,&ack);err!=nil{return err}
@@ -81,7 +90,9 @@ func main(){
  socket:=flag.String("socket","","local protected actuator Unix endpoint")
  op:=flag.String("op","status","one-shot read-only: status or ports")
  batch:=flag.Bool("batch",false,"read strict commands from stdin; one connection retains its lease")
+ view:=flag.Bool("view",false,"one-shot status/ports as usb-fabric/port-view/v1 JSON (observation only, no guest proof)")
  flag.Parse()
+ if *view && *batch {fmt.Fprintln(os.Stderr,"view cannot be combined with batch");os.Exit(2)}
  if flag.NArg()!=0{fmt.Fprintln(os.Stderr,"unexpected CLI arguments");os.Exit(2)}
  commands:=[]string{*op}
  if *batch {
@@ -93,7 +104,7 @@ func main(){
  }else if *op!="status"&&*op!="ports"{
   fmt.Fprintln(os.Stderr,"mutations require --batch to retain lease on one socket");os.Exit(2)
  }
- if err:=execute(*socket,commands);err!=nil{
+ if err:=executeView(*socket,commands,*view);err!=nil{
   fmt.Fprintln(os.Stderr,err)
   os.Exit(3)
  }
