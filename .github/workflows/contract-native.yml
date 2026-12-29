@@ -1,0 +1,39 @@
+name: Controller contract and native Linux regression
+on:
+  pull_request:
+    branches: [test/issue-3-controller-contract]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-3-linux-contract-native' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == '3ab1f8339026f949cd1a123db1a9665053c85b67' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [source, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '3ab1f8339026f949cd1a123db1a9665053c85b67'
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = '3ab1f8339026f949cd1a123db1a9665053c85b67'
+      - if: matrix.lane == 'source'
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+        run: |
+          set -Eeuo pipefail
+          go version
+          cd experiments/usb-fabric-r26
+          (cd integrated && go test -race -v -count=10 ./cmd/controlcli)
+          for mod in integrated releasegate; do
+            (cd "$mod" && go test -race -count=1 -timeout=120s ./... && go vet ./...)
+          done
+      - if: matrix.lane == 'native'
+        run: |
+          set -Eeuo pipefail
+          GITHUB_SHA='3ab1f8339026f949cd1a123db1a9665053c85b67' /usr/bin/time -v bash experiments/usb-fabric-r26/integrated/protected_signed_hid_verify.sh
