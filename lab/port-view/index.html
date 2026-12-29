@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>USB Fabric · Port view</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6fa;--card:white;--ink:#17243a;--sub:#50617a;--border:#d7deea;--accent:#1758af;--warn:#884500;--tint:#fff4d8}
+:root[data-mode=dark]{color-scheme:dark;--bg:#101620;--card:#1b2433;--ink:#edf3ff;--sub:#bac9df;--border:#36465e;--accent:#92c3ff;--warn:#ffcd77;--tint:#392d1e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--border)}
+nav,main{max-width:980px;margin:auto;padding:16px 5%}
+nav,.row,.brand,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav,.row{justify-content:space-between}
+.brand{font-weight:750;letter-spacing:-.03em;font-size:19px}
+svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;color:var(--accent)}
+select,button{padding:9px 13px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:14px;background:var(--card);color:inherit;cursor:pointer;min-height:44px}
+button{font-weight:650}button:hover,select:hover{border-color:var(--accent)}
+#open{background:var(--accent);color:var(--card);border-color:transparent}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main{padding-top:clamp(28px,6vw,68px)}
+h1{font-size:clamp(28px,4vw,40px);margin:4px 0;letter-spacing:-.04em;line-height:1.25}
+small,dt,footer{font-size:14px;color:var(--sub)}
+small{font-weight:600}
+article{background:var(--card);border:1px solid var(--border);border-radius:16px;margin:26px 0 16px;box-shadow:0 6px 20px #00000005}
+.pad{padding:clamp(18px,4vw,34px)}
+#source{color:var(--accent);font-weight:650;overflow-wrap:anywhere}
+#state{background:var(--tint);color:var(--warn);padding:5px 13px;border-radius:20px;font-weight:650}
+.map{display:grid;grid-template-columns:1fr 15% 1fr;align-items:center;margin-top:28px}
+.node{padding:20px;background:var(--bg);border-radius:12px;border:1px solid var(--border);min-width:0}
+.node svg{vertical-align:middle;margin-right:8px}
+.node b{display:block;font:600 19px/1.45 ui-monospace,monospace;margin-top:14px;overflow-wrap:anywhere}
+.line{border-top:2px dashed var(--sub)}
+dl{margin:0;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+dd{margin:4px 0 0;font-weight:600;overflow-wrap:anywhere}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+#alert{color:var(--warn);background:var(--tint);padding:12px;border-radius:8px}
+#alert:empty{display:none}
+@media(max-width:620px){
+.map,dl{grid-template-columns:1fr}.line{height:28px;border-top:none;border-left:2px dashed var(--sub);margin-left:50%}
+.controls{gap:8px}.node{padding:14px}.node b{margin-top:8px}
+}
+</style>
+</head>
+<body>
+<header><nav>
+<div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 18V3m-3 3 3-3 3 3M5 11v3l7 3m6-7v2l-6 3"/><circle cx="12" cy="20" r="2"/><circle cx="5" cy="9" r="1.5"/><rect x="16" y="6" width="4" height="4"/></svg>USB Fabric</div>
+<div class="controls">
+<select id="lang" aria-label="Language / Sprache / ภาษา"><option value="en">English</option><option value="de">Deutsch</option><option value="th">ไทย</option></select>
+<select id="mode"><option value="system" data-t="system"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option></select>
+</div></nav></header>
+<main>
+<div class="row"><div><small data-t="offline"></small><h1 data-t="title"></h1></div>
+<div class="controls"><button id="sample" data-t="sample"></button><button id="open" data-t="open"></button>
+<input id="file" type="file" accept=".json,application/json" hidden></div></div>
+<p role="alert" id="alert"></p>
+<article aria-live="polite">
+<div class="pad">
+<div class="row"><span id="source"></span><strong id="state"></strong></div>
+<div class="map">
+<div class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 10h12v4H6z"/></svg><small data-t="port"></small><b id="port" dir="auto"></b></div>
+<div class="line"></div>
+<div class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9V3h8v6M6 9h12v8l-3 3H9l-3-3zM12 20v2M11 6h2"/></svg><small data-t="device"></small><b id="device" dir="auto"></b></div>
+</div></div>
+<dl class="pad"><div><dt data-t="generation"></dt><dd id="gen"></dd></div><div><dt data-t="age"></dt><dd id="age"></dd></div><div><dt data-t="proof"></dt><dd data-t="unknown"></dd></div></dl>
+</article>
+<footer><span data-t="notice"></span><code>usb-fabric/port-view/v1</code></footer>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const words={
+system:['System','System','ระบบ'],light:['Light','Hell','สว่าง'],dark:['Dark','Dunkel','มืด'],theme:['Theme','Darstellung','ธีม'],
+title:['Port topology','Portübersicht','โครงสร้างพอร์ต'],offline:['Offline · Read only','Offline · Nur Lesen','ออฟไลน์ · อ่านอย่างเดียว'],
+sample:['Show sample','Beispiel zeigen','ดูตัวอย่าง'],open:['Open JSON','JSON öffnen','เปิด JSON'],
+demo:['Synthetic sample','Simuliertes Beispiel','ข้อมูลจำลอง'],local:['Local snapshot','Lokale Momentaufnahme','ข้อมูลจากไฟล์ในเครื่อง'],
+port:['Port','Port','พอร์ต'],device:['Device','Gerät','อุปกรณ์'],generation:['Generation','Generation','รุ่นข้อมูล'],
+age:['Freshness','Aktualität','ความเป็นปัจจุบัน'],proof:['Guest evidence','Gastnachweis','หลักฐานจากระบบเกสต์'],
+unknown:['Unknown','Unbekannt','ไม่ทราบ'],stale:['Stale','Veraltet','ล้าสมัย'],held:['Held · Do not reuse','Gesperrt · Nicht erneut verwenden','ระงับไว้ · ห้ามใช้ซ้ำ'],
+reserved:['Reported reserved','Als reserviert gemeldet','รายงานว่าจองแล้ว'],attached:['Reported attached','Als verbunden gemeldet','รายงานว่าเชื่อมต่อแล้ว'],
+available:['Reported available','Als verfügbar gemeldet','รายงานว่าว่าง'],quarantined:['Quarantined','In Quarantäne','ถูกกักแยก'],
+notice:['Snapshot only. No live connection or permission to use a device.','Momentaufnahme ohne Live-Verbindung oder Nutzungsfreigabe.','ข้อมูล ณ เวลาหนึ่งเท่านั้น ไม่มีการเชื่อมต่อสดหรือการอนุญาตให้ใช้อุปกรณ์'],
+error:['Cannot read snapshot. Select a valid port-view/v1 JSON file up to 64 KiB.','Ungültige Datei. Bitte port-view/v1-JSON bis 64 KiB auswählen.','อ่านข้อมูลไม่ได้ โปรดเลือกไฟล์ JSON รูปแบบ port-view/v1 ขนาดไม่เกิน 64 KiB']
+};
+const sample={schema:'usb-fabric/port-view/v1',id:'port-01',device:'usb-keyboard',generation:'17',state:'held',held:true,freshness:'unknown',guest_proof:'unknown'};
+let current=sample,serial=0;
+function valid(v){
+ return v && v.schema===sample.schema && ['id','device'].every(k=>typeof v[k]==='string' && v[k].trim() && !/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(v[k])) &&
+ typeof v.generation==='string' && /^(0|[1-9][0-9]{0,19})$/.test(v.generation) && BigInt(v.generation)<=18446744073709551615n &&
+ ['held','quarantined','available','reserved','attached','unknown'].includes(v.state) && v.held===(v.state==='held') &&
+ ['unknown','stale'].includes(v.freshness) && v.guest_proof==='unknown';
+}
+function render(){
+ const lang=byId('lang'),t=k=>words[k][lang.selectedIndex];
+ document.documentElement.lang=lang.value;
+ document.title='USB Fabric · '+t('title');
+ byId('mode').setAttribute('aria-label',t('theme'));
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+ document.querySelector('article').hidden=!current;
+ byId('alert').textContent=current?'':t('error');
+ if(!current)return;
+ byId('source').textContent=t(current===sample?'demo':'local');
+ byId('state').textContent=t(current.held?'held':current.freshness==='stale'?'unknown':current.state);
+ byId('port').textContent=current.id;
+ byId('device').textContent=current.device;
+ byId('gen').textContent=current.generation;
+ byId('age').textContent=t(current.freshness);
+}
+const dark=matchMedia('(prefers-color-scheme: dark)');
+function theme(){
+ const mode=byId('mode').value;
+ document.documentElement.dataset.mode=mode==='system'?(dark.matches?'dark':'light'):mode;
+}
+dark.addEventListener('change',theme);
+byId('mode').onchange=theme;
+byId('lang').onchange=render;
+byId('sample').onclick=()=>{serial++;current=sample;render()};
+byId('open').onclick=()=>byId('file').click();
+byId('file').onchange=async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ e.target.value='';
+ const request=++serial;
+ let result=null;
+ try{
+  if(file.size<=65536){
+   const data=JSON.parse(await file.text());
+   if(valid(data))result=data;
+  }
+ }catch{}
+ if(request===serial){current=result;render()}
+};
+theme();
+render();
+</script>
+</body>
+</html>
