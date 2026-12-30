@@ -1,0 +1,32 @@
+name: Disposable Linux qualification
+on:
+  pull_request:
+    branches: [main]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-3-main-managed' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == '6696232720e616307f68fb94e38a54305fe64f1a' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [managed]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '6696232720e616307f68fb94e38a54305fe64f1a'
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = '6696232720e616307f68fb94e38a54305fe64f1a'
+      - name: Three kernel regression on merged product
+        run: |
+          set -Eeuo pipefail
+          export GITHUB_SHA="$(git rev-parse HEAD)"
+          /usr/bin/time -v bash experiments/pi-usb-fabric-r27/typed-kernel-runtime/verify-product.sh
+          log="$RUNNER_TEMP/r27-g-original-kernel-isolated-a-usbip.log"
+          test -s "$log"
+          if grep -F 'failed to open /usr/share/misc/usb.ids' "$log"; then exit 1; fi
+          echo USB_ID_DATABASE_DIAGNOSTICS=PASS
+          sha256sum "$log"
