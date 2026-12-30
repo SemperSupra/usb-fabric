@@ -27,7 +27,15 @@ func TestReopenNativeHeld(t *testing.T) {
 		if err := json.NewDecoder(os.Stdin).Decode(&fixture); err != nil {
 			t.Fatal(err)
 		}
-		store := Store{Path: "held.json"}
+		relative := Store{Path: "held.json"}
+		if _, _, err := relative.ReadNativeBoundHeld(fixture.Pin, fixture.Public); err == nil {
+			t.Fatal("relative journal path accepted")
+		}
+		path, err := filepath.Abs(relative.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		store := Store{Path: path}
 		foreign := fixture.Pin
 		foreign.LaunchDigest = strings.Repeat("a", 64)
 		if _, _, err := store.ReadNativeBoundHeld(foreign, fixture.Public); err == nil {
