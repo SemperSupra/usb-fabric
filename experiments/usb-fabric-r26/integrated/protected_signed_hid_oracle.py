@@ -53,6 +53,18 @@ def control_snapshot(api,op,expected_state,expected_occupied,expected_held):
         raise RuntimeError("controller status contract incorrect "+repr(port))
     if "qmp" in json.dumps(port).lower() or "private_key" in json.dumps(port).lower():
         raise RuntimeError("privileged internal data leaked to CLI")
+    # Compare the opt-in projection with the immediately preceding raw read.
+    view = subprocess.run(
+        ["/guest/r26ctl", "--socket", api, "--op", op, "--view"],
+        capture_output=True, text=True, timeout=12, check=True, **CLIENT)
+    observed = json.loads(view.stdout)
+    expected = dict(schema="usb-fabric/port-view/v1", id=port["id"],
+                    device=port["device"], generation=str(port["generation"]),
+                    state="held" if expected_held else expected_state,
+                    held=expected_held, freshness="unknown", guest_proof="unknown")
+    if observed != expected:
+        raise RuntimeError("port view disagrees with raw snapshot")
+    print("PORT_VIEW_JSON", op, view.stdout.strip(), flush=True)
     print("R27_REAL_QEMU_GUARDED_"+op.upper()+"_"+expected_state.upper()+"=PASS",flush=True)
 
 
