@@ -1,0 +1,31 @@
+name: Disposable Linux qualification
+on:
+  pull_request:
+    branches: [test/issue-3-observation-mcp]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-3-stdio-linux' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == '8813f1888d054d713f465d005c3864df273d33d0' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [stdio]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '8813f1888d054d713f465d005c3864df273d33d0'
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = '8813f1888d054d713f465d005c3864df273d33d0'
+      - name: Test stdio discovery and read parity
+        run: |
+          set -Eeuo pipefail
+          python3 -m venv "$RUNNER_TEMP/env"
+          source "$RUNNER_TEMP/env/bin/activate"
+          pip install --only-binary=:all: 'mcp==1.29.0'
+          python -B lab/port-view/stage.py --stage "$RUNNER_TEMP/preview"
+          python -B lab/port-view/mcp/smoke.py "$RUNNER_TEMP/preview/bin/r26ctl"
+          test -z "$(git status --porcelain)"
