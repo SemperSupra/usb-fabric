@@ -31,6 +31,9 @@ type binding struct{
  Scope releasegate.Scope `json:"Scope"`
  Challenge [32]byte `json:"Challenge"`
 }
+var checkCrashKey = func(fd uintptr) error {
+ return errors.New("current key observation unsupported on this guest architecture")
+}
 func run()error{
  if len(os.Args)!=3{return errors.New("need evdev node + virtio port")}
  // Test-only crash witness: real evdev UP is observed on serial even when
@@ -95,6 +98,8 @@ func run()error{
   if down && seenDown{continue}
   if !down && (raw.Value!=0||!seenDown){continue}
   if !down && crashWitness{
+   if err:=checkCrashKey(ev.Fd());err!=nil{return err}
+   fmt.Println("R38_CRASH_KEY_A_CURRENTLY_UP=OBSERVED")
    fmt.Println("R27C_GUEST_CRASH_EVDEV_UP_UNATTESTED=OBSERVED")
    // Keep the guest alive while the independent recovery attempt concludes.
    time.Sleep(5*time.Second)
