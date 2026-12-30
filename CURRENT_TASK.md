@@ -1,9 +1,17 @@
-# CURRENT_TASK — combined P0 durable prerequisites
+# Current work — USB Connection Fabric
 
-Read AGENTS.md, [migration #3](https://github.com/SemperSupra/usb-fabric/issues/3), [scoped first-A #11](https://github.com/SemperSupra/usb-fabric/issues/11), [native recovery #7](https://github.com/SemperSupra/usb-fabric/issues/7), and the [P0 convergence manifest](docs/migration/p0-prerequisite-convergence.json).
+Read [AGENTS.md](AGENTS.md) and [issue #3](https://github.com/SemperSupra/usb-fabric/issues/3) for current claims and receipts. Check the latest main revision before starting. Source integration via #44 and #32 is complete. Licensing, publication and production release remain separate decisions.
 
-Combined source candidate stacks on the exact #13 qualified baseline and retains both independently source-qualified #16 and #18 heads. It contains the scoped same-owner first-input HELD seal and native identity-bound HELD journal plus recovery proof. No runtime activation or grant change; baseline oracles must not be interpreted as new v2/v3 runtime proof.
+## Developer preview
 
-Qualification: in a full clean exact checkout run `python3 -B qualification/verify-p0-convergence.py`, `python3 -B qualification/verify-three-kernel-adoption.py`, the scoped finite model, both Go modules race/vet with offline env, and targeted new group reps. No active workflow; separately admit only bounded public workcells.
+From a clean disposable Linux checkout, start with the [staging instructions](lab/port-view/README.md). Verify the two-file inventory, rollback and guest-visible results separately. An offline viewer import is not continuous monitoring. Never convert an observation into a lease.
 
-Next: protected live launch pin and actual guest evdev-neutral observation; original retained scoped Manager activation with fence-loss supervision; actual independent witness domains, VHCI crash/restart and G4. No grant or release pending all gates. Retain source parents and RED. Do not modify #13 baseline or duplicate authority.
+## Remaining acceptance
+
+- Native profile [#7](https://github.com/SemperSupra/usb-fabric/issues/7) needs independent freshness and guest-evidence binding before verified state can be displayed. Keep HELD on uncertainty.
+- Managed profile [#11](https://github.com/SemperSupra/usb-fabric/issues/11) retains its own first-admission, recovery and network qualification gates.
+- Check operational journeys independently for humans, automation and reasoning actors. Preserve negative results and distinguish fixture, guest and physical evidence.
+
+## Historical source checks
+
+The [P0 manifest](docs/migration/p0-prerequisite-convergence.json) describes the earlier combined candidate. Run `python3 -B qualification/verify-p0-convergence.py` and `python3 -B qualification/verify-three-kernel-adoption.py` only at their historical #21 baseline `3c1f75ddd728e1edeca4891e0cfc00b1f294e79c`. Later source includes the reviewed #29 diagnostics change. Requalify current source independently.
