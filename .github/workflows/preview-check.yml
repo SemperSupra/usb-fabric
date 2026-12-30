@@ -1,0 +1,29 @@
+name: Disposable preview checks
+on:
+  pull_request:
+    branches: [test/issue-3-guest-observations]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-3-view-qemu' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == '0d4c0bbcdf33273f9a7f4f25ff2aeda3a209f8d1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '0d4c0bbcdf33273f9a7f4f25ff2aeda3a209f8d1'
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = '0d4c0bbcdf33273f9a7f4f25ff2aeda3a209f8d1'
+      - name: Native QEMU and offline Chrome
+        run: |
+          set -Eeuo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf -- "$temp"' EXIT
+          GITHUB_SHA='0d4c0bbcdf33273f9a7f4f25ff2aeda3a209f8d1' /usr/bin/time -v bash experiments/usb-fabric-r26/integrated/protected_signed_hid_verify.sh | tee "$temp/actual.log"
+          python3 -B lab/port-view/stage.py --stage "$temp/preview"
+          python3 -m venv "$temp/env"
+          "$temp/env/bin/pip" install --only-binary=:all: playwright==1.56.0
+          "$temp/env/bin/python" lab/port-view/native_smoke.py "$temp/actual.log" "$temp/preview/share/port-view/index.html"
+          test -z "$(git status --porcelain)"
