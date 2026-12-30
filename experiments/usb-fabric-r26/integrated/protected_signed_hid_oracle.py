@@ -163,6 +163,8 @@ def crash_recovery(actuator,first,qemu,qlogs,journal,api,clientdir):
     if result.returncode or any(m not in result.stdout for m in markers) or b"R26_L_SOLE_QMP_ACTUATOR_LISTENING=PASS" in result.stdout:
         raise RuntimeError("recovery did not quarantine: "+repr(result.stdout[-1200:]))
     qlogs.wait("R27C_GUEST_CRASH_EVDEV_UP_UNATTESTED=OBSERVED",25)
+    qlogs.wait("R38_CRASH_KEY_A_CURRENTLY_UP=OBSERVED",5)
+    print("R38_GUEST_CURRENT_KEY_STATE_UNATTESTED=PASS",flush=True)
     if journal.read_bytes()!=before or Path(recovery).exists():
         raise RuntimeError("recovery incorrectly cleared journal or published frontend")
     probe="""
