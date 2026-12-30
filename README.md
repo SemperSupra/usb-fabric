@@ -1,16 +1,21 @@
 # USB Connection Fabric
 
-Public-safe original connection authority for virtual and managed USB devices. Owns the versioned resource/lease contract, durable journal, native QEMU backend and managed USB/IP broker. Native and managed are separate release profiles of one authority.
+Fabric coordinates device leases and attachment across two profiles, native QEMU HID and managed Linux USB/IP. This repository contains pre-release source and a Linux developer preview. Production use and physical hardware support remain unqualified.
 
-**Status: repository bootstrap — no product source imported, no release authorized.**
+## Try the preview
 
-## Scope
+Open [the viewer](lab/port-view/index.html) locally to explore a synthetic example without a VM. To build the client and stage the viewer from a clean Linux checkout with Python 3.10+ and Go 1.23+, follow the [quick start](lab/port-view/README.md).
 
-- Initial release profiles: QEMU native HID; managed Linux USB/IP.
-- Excluded: No network enforcement service, appliance fleet scheduler, application consent UI, private evidence or credentials.
+- **Operators** can import a snapshot, inspect the reported port state and see whether reuse is on hold. The viewer has no live controls.
+- **Automation** can run `python3 -B lab/port-view/stage.py` for two disposable builds, inventory checks and cleanup.
+- **Reasoning actors** can consume `r26ctl --socket "$SOCKET" --op ports --view` against an authorized local test controller. Require a successful exit and the supported JSON schema. A snapshot provides no authorization. Missing freshness and guest evidence remain unknown.
 
-## Start here
+The stage includes only the CLI and the HTML viewer. The controller, guest image and test identities stay outside that package.
 
-This is the permanent product destination. Migration is staged and non-destructive: source and evidence remain authoritative at their existing locations until an explicit verified cutover. This README is the one-time empty-repository seed. Further governance and source changes use issue-linked branches and reviewed pull requests.
+## Reproduce the experiments
 
-GitHub is the durable coordination surface for humans, automation and autonomous reasoning agents. Preserve exact source provenance, negative evidence, resource and cleanup receipts. Use only admitted zero-incremental-cost execution; private source never enters public runners. No production, physical HIL or release promotion by bootstrap.
+- [Linux guest keyboard and tablet](lab/linux-usb-demo/README.md) checks guest-visible events.
+- [Standalone QEMU USB evaluation](lab/qemu-usb-demo/README.md) covers a separate virtual-device fixture.
+- [Integration source](experiments/usb-fabric-r26/integrated) contains the host controller and native test harness.
+
+These results do not establish remote USB/IP acceptance. See [current work](CURRENT_TASK.md), [issue #3](https://github.com/SemperSupra/usb-fabric/issues/3) and [contributor instructions](AGENTS.md).
