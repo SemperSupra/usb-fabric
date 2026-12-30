@@ -1,0 +1,38 @@
+name: Disposable preview checks
+on:
+  pull_request:
+    branches: [feat/issue-3-preview-staging]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-3-staging-linux' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == '28200123820329edc02061eda67e76e98fd6cc5d' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '28200123820329edc02061eda67e76e98fd6cc5d'
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = '28200123820329edc02061eda67e76e98fd6cc5d'
+      - name: Inventory, rebuild and negative controls
+        run: |
+          set -Eeuo pipefail
+          go version
+          test -z "$(git status --porcelain)"
+          python3 -B lab/port-view/witness_cases.py
+          /usr/bin/time -v python3 -B lab/port-view/stage.py
+      - name: Run existing Chrome test against staged paths
+        run: |
+          set -Eeuo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf -- "$temp"' EXIT
+          python3 -B lab/port-view/stage.py --stage "$temp/preview"
+          python3 -m venv "$temp/env"
+          "$temp/env/bin/pip" install --only-binary=:all: playwright==1.56.0
+          export PAGE="$temp/preview/share/port-view/index.html"
+          sed 's@Path(__file__).with_name("index.html")@Path(__import__("os").environ["PAGE"])@' lab/port-view/smoke.py > "$temp/check.py"
+          grep -q 'environ\["PAGE"\]' "$temp/check.py"
+          "$temp/env/bin/python" "$temp/check.py" "$temp/preview/bin/r26ctl"
+          test -z "$(git status --porcelain)"
