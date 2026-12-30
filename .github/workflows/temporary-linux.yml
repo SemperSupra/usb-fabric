@@ -1,0 +1,29 @@
+name: Disposable Linux qualification
+on:
+  pull_request:
+    branches: [test/issue-7-reopen-held]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-7-reopen-canonical' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == '1aaeb582c2aaf048ab34eecccd73bfaf1ab791ee' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [reader]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '1aaeb582c2aaf048ab34eecccd73bfaf1ab791ee'
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = '1aaeb582c2aaf048ab34eecccd73bfaf1ab791ee'
+      - run: |
+          set -Eeuo pipefail
+          export GOTOOLCHAIN=local GOPROXY=off
+          cd experiments/usb-fabric-r26/integrated
+          go test -v -race -count=3 -run '^TestReopenNativeHeld$' ./heldledger
+          go test -race -count=1 ./heldledger
+          go vet ./heldledger
