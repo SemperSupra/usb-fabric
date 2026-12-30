@@ -1,0 +1,63 @@
+name: Disposable preview checks
+on:
+  pull_request:
+    branches: [test/issue-3-guest-observations]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-3-rehearse-union' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == '0d4c0bbcdf33273f9a7f4f25ff2aeda3a209f8d1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '0d4c0bbcdf33273f9a7f4f25ff2aeda3a209f8d1'
+          fetch-depth: 0
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = '0d4c0bbcdf33273f9a7f4f25ff2aeda3a209f8d1'
+      - name: Rehearse exact source union locally
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse refs/remotes/origin/main)" = 780a3585b4433d149a03c3556f7e851e95efdf39
+          test "$(git rev-parse refs/remotes/origin/docs/issue-3-native-evaluation-discovery)" = cc73946e2eb4b60c04bb77b469aaafa2392f2e6c
+          test "$(git rev-parse refs/remotes/origin/qualification/issue-3-tablet-motion)" = 620a21dc46aacc72d34415c84c79c8203f24da54
+          git -c user.name=Rehearsal -c user.email=local@example.invalid merge --no-commit --no-ff cc73946e2eb4b60c04bb77b469aaafa2392f2e6c 620a21dc46aacc72d34415c84c79c8203f24da54
+          tree=$(git write-tree)
+          echo "COMPOSED_TREE=$tree"
+          python3 - <<'PY'
+          import subprocess as sp
+          def tree(ref):
+              lines = sp.check_output(['git','ls-tree','-r',ref]).splitlines()
+              return {x.split(b'\t')[1]:x.split(b'\t')[0] for x in lines}
+          base=tree('780a3585b4433d149a03c3556f7e851e95efdf39')
+          docs=tree('cc73946e2eb4b60c04bb77b469aaafa2392f2e6c')
+          lab=tree('620a21dc46aacc72d34415c84c79c8203f24da54')
+          src=tree('0d4c0bbcdf33273f9a7f4f25ff2aeda3a209f8d1')
+          common=tree(sp.check_output(['git','merge-base','HEAD','780a3585b4433d149a03c3556f7e851e95efdf39'],text=True).strip())
+          expected=base.copy()
+          changed=set()
+          for candidate, parent in [(src,common),(docs,base),(lab,base)]:
+              assert not parent.keys()-candidate.keys()
+              delta={k:v for k,v in candidate.items() if parent.get(k)!=v}
+              assert not changed.intersection(delta)
+              if candidate is src:
+                  assert not set(delta).intersection(base.keys()-common.keys())
+              changed.update(delta)
+              expected.update(delta)
+          assert expected==tree(sp.check_output(['git','write-tree'],text=True).strip())
+          print('EXACT_UNION_PASS',len(expected),len(changed))
+          PY
+          python3 -I scripts/build-public-pages.py "$RUNNER_TEMP/only-docs"
+          python3 -B lab/port-view/stage.py
+          for mod in integrated releasegate; do
+            (cd experiments/usb-fabric-r26/$mod && go test -race -count=1 -timeout=120s ./... && go vet ./...)
+          done
+          git merge --abort
+          test -z "$(git status --porcelain)"
+          echo COMPOSITION_CLEANUP_PASS
