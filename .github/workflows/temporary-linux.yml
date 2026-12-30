@@ -1,0 +1,32 @@
+name: Disposable Linux qualification
+on:
+  pull_request:
+    branches: [test/issue-3-client-parity]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-3-parity-linux' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == 'a3c8249910f2275793e49297a8da60554da5a36c' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [parity]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 'a3c8249910f2275793e49297a8da60554da5a36c'
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = 'a3c8249910f2275793e49297a8da60554da5a36c'
+      - name: Test stdio discovery and read parity
+        run: |
+          set -Eeuo pipefail
+          python3 -m venv "$RUNNER_TEMP/env"
+          source "$RUNNER_TEMP/env/bin/activate"
+          pip install --only-binary=:all: 'mcp==1.29.0' playwright==1.56.0
+          python -B lab/port-view/stage.py --stage "$RUNNER_TEMP/preview"
+          python -B lab/port-view/mcp/smoke.py "$RUNNER_TEMP/preview/bin/r26ctl"
+          python -B lab/port-view/mcp/parity.py "$RUNNER_TEMP/preview"
+          test -z "$(git status --porcelain)"
