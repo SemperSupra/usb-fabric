@@ -1,0 +1,30 @@
+name: Disposable Linux qualification
+on:
+  pull_request:
+    branches: [feature/issue-7-v3-install]
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: ${{ github.event.pull_request.head.ref == 'test/issue-7-install-v3' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha == 'e29ebf56cec3826e4732f7fd72c310235a388d6c' }}
+    runs-on: ${{ matrix.lane }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 'e29ebf56cec3826e4732f7fd72c310235a388d6c'
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = 'e29ebf56cec3826e4732f7fd72c310235a388d6c'
+      - run: |
+          set -Eeuo pipefail
+          export GOTOOLCHAIN=local GOPROXY=off
+          cd experiments/usb-fabric-r26/integrated
+          go version; uname -sm
+          go test -v -race -count=10 -run 'TestNativeInstall|TestReopenNativeHeld' ./heldledger
+          go test -race -count=1 ./heldledger
+          go vet ./heldledger
