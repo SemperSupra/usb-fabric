@@ -113,26 +113,23 @@ func (s Store) nativeProtectedParent()error{
  return nil
 }
 
-// PersistNativeBoundHeld is an opt-in write-ahead transition in the ORIGINAL
-// journal: exactly one v1 clean sequence becomes v3 HELD, atomically carrying
-// the old lease and launch identity. It is not wired to the actuator yet.
-// No legacy or v2 HELD/intent record is converted, no input is emitted, and
-// no return value is permission to act. Any failed/ambiguous write must fence
-// the current owner; the caller must never retry as though state were clean.
+// PersistNativeBoundHeld explicitly opts a newly provisioned installation
+// into v3. The host owner must independently establish first installation.
+// Missing state on restart is never a provisioning signal. Use expected=0
+// only, with an absent journal in a protected directory. No conversion,
+// input, release or grant. Fence the owner on every error, including errors
+// after publication. Never retry as if a failed write proved clean state.
 func(s Store)PersistNativeBoundHeld(expected uint64,id NativeHeldIdentity,pinned ed25519.PublicKey)(NativeHeldRecord,error){
- return s.persistNativeBoundHeld(expected,id,pinned,func(r NativeHeldRecord)error{return s.writeAtomicRecord(r)})
+ return s.persistNativeBoundHeld(expected,id,pinned,func(r NativeHeldRecord)error{return s.createNativeJournal(r)})
 }
 
 func(s Store)persistNativeBoundHeld(expected uint64,id NativeHeldIdentity,pinned ed25519.PublicKey,write func(NativeHeldRecord)error)(NativeHeldRecord,error){
  if e:=s.nativeProtectedParent();e!=nil{return NativeHeldRecord{},e}
- if write==nil||expected>=^uint64(0)-1{return NativeHeldRecord{},ErrInvalid}
- current,e:=s.Read()
- if e!=nil{return NativeHeldRecord{},e}
- if current.Sequence!=expected||current.Held||current.AdmissionIntent||current.ReleasePhase!=""{return NativeHeldRecord{},ErrConflict}
- r:=NativeHeldRecord{Version:NativeBoundVersion,Sequence:expected+1,Key:KeyA,Held:true,Identity:id,
-  LastReleaseEventSequence:current.LastReleaseEventSequence,LastReleaseProofHash:current.LastReleaseProofHash}
- if e=validateNativeHeld(r,pinned);e!=nil{return NativeHeldRecord{},e}
- if e=write(r);e!=nil{return NativeHeldRecord{},fmt.Errorf("native bound write remains unavailable: %w",e)}
+ if write==nil||expected!=0{return NativeHeldRecord{},ErrConflict}
+ if _,err:=os.Lstat(s.Path);err==nil{return NativeHeldRecord{},ErrConflict}else if !os.IsNotExist(err){return NativeHeldRecord{},err}
+ r:=NativeHeldRecord{Version:NativeBoundVersion,Sequence:1,Key:KeyA,Held:true,Identity:id}
+ if e:=validateNativeHeld(r,pinned);e!=nil{return NativeHeldRecord{},e}
+ if e:=write(r);e!=nil{return NativeHeldRecord{},fmt.Errorf("native bound write remains unavailable: %w",e)}
  return r,nil
 }
 
@@ -159,4 +156,35 @@ func(s Store)ReadNativeBoundHeld(expected NativeLaunchPin,pinned ed25519.PublicK
  if e!=nil{return NativeHeldRecord{},binding,e}
  binding=runtimeproof.RecoveryBinding{Scope:scope,LaunchDigest:launch,HeldDigest:sha256.Sum256(raw)}
  return r,binding,nil
+}
+
+// Publish a complete, synced record without replacing a concurrent winner.
+// A filesystem lacking hard links fails closed. Never fall back to rename.
+func (s Store) createNativeJournal(r NativeHeldRecord) error {
+ data,err:=json.Marshal(r)
+ if err!=nil{return err}
+ data=append(data,'\n')
+ if len(data)>maxBytes{return ErrInvalid}
+ dir:=filepath.Dir(s.Path)
+ parent,err:=os.Open(dir)
+ if err!=nil{return err}
+ defer parent.Close()
+ f,err:=os.CreateTemp(dir,".native-held-*")
+ if err!=nil{return err}
+ name:=f.Name()
+ defer func(){if name!=""{_ = os.Remove(name)}}()
+ if n,e:=f.Write(data);e!=nil||n!=len(data){
+  f.Close()
+  if e!=nil{return e}
+  return io.ErrShortWrite
+ }
+ if err=f.Sync();err!=nil{f.Close();return err}
+ if err=f.Close();err!=nil{return err}
+ if err=os.Link(name,s.Path);err!=nil{
+  if os.IsExist(err){return ErrConflict}
+  return err
+ }
+ if err=os.Remove(name);err!=nil{return err}
+ name=""
+ return parent.Sync()
 }
